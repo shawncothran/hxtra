@@ -14,7 +14,7 @@ SETTINGS = (
                                        b'Rainbow'), default=10),
     Setting('motion', b'Type', (b'Off', b'Steady', b'Breathe', b'Cylon', b'Comet', b'Heart', b'Sparkle'), default=2),
     Setting('speed', b'Speed', tuple(str(n).encode() for n in range(1, 11)) + (b'Tempo',), default=3),
-    Setting('thickness', b'Thick', (b'Normal', b'+1 px', b'+2 px', b'+3 px', b'+4 px')),
+    Setting('thickness', b'Size', (b'Normal', b'S', b'M', b'L', b'XL')),
     Setting('views', b'Views\nShow Line', VIEW_VALUES),
 )
 XL_SETTINGS = SETTINGS[:-1] + (Setting('views', b'Views\nShow Line', (b'Both', b'Play', b'Edit')),)

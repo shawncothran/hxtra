@@ -26,7 +26,7 @@ SINE = [round(127.5 + 127.5 * math.sin(2 * math.pi * a / 256)) for a in range(25
 
 def test_settings_values_defaults_and_ids():
     s = {x.key: x for x in bl.SETTINGS}
-    assert [x.label for x in bl.SETTINGS] == [b'Color', b'Type', b'Speed', b'Thick', b'Views\nShow Line']
+    assert [x.label for x in bl.SETTINGS] == [b'Color', b'Type', b'Speed', b'Size', b'Views\nShow Line']
     assert s['color'].values == (b'White', b'Red', b'Green', b'Blue', b'Fire', b'Ice', b'Sunset', b'Ocean', b'Aurora', b'Neon',
                                  b'Rainbow')
     assert s['color'].values[s['color'].default] == b'Rainbow' and len(s['color'].values) == len(SCHEMES) + 1
@@ -34,7 +34,7 @@ def test_settings_values_defaults_and_ids():
     assert s['motion'].values[s['motion'].default] == b'Breathe'
     assert s['speed'].values == tuple(str(n).encode() for n in range(1, 11)) + (b'Tempo',)
     assert s['speed'].values[s['speed'].default] == b'4'
-    assert s['thickness'].values == (b'Normal', b'+1 px', b'+2 px', b'+3 px', b'+4 px')
+    assert s['thickness'].values == (b'Normal', b'S', b'M', b'L', b'XL')
     assert s['thickness'].default == 0
     assert s['views'].values == (b'Home', b'Edit', b'Both') and s['views'].default == 0
     xl_settings = {setting.key: setting for setting in pm.feature_settings(bl, pm.XL_MENU)}
@@ -146,6 +146,7 @@ def test_xl_build_hooks_edit_divider_and_tick():
     assert read(bl.XL.tick, 4) != stock(bl.XL.tick, 4)
     for setting in pm.feature_settings(bl, pm.XL_MENU):
         assert_virtual(entries[0], bl, setting)
+    assert b''.join(pm.padded(v) for v in (b'Normal', b'S', b'M', b'L', b'XL')) in entries[0]
 
 
 @pytest.mark.firmware
@@ -173,6 +174,7 @@ def test_build_serves_the_settings_virtually_and_hooks_the_paint_and_the_tick():
     assert 'breathing_line' in [features.name(m) for m in on]
     for s in bl.SETTINGS:
         assert_virtual(new, bl, s)
+    assert b''.join(pm.padded(v) for v in (b'Normal', b'S', b'M', b'L', b'XL')) in new
     read, stock = reader(new), reader(e0)
     assert read(bl.HOME_PAINT_LIT, 4) != stock(bl.HOME_PAINT_LIT, 4)
     assert read(bl.EDIT_PAINT_LIT, 4) != stock(bl.EDIT_PAINT_LIT, 4)
