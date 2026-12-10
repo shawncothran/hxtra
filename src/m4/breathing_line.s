@@ -124,11 +124,19 @@ bl_booting:
     it ls
     movls r6, #0                    @ too soon after boot: the line holds still, as at Type Off
 .if GR_SHOWN
-    ldr r1, =GR_SHOWN               @ a compressor's meter shows: the line holds still, as at Type Off
+    ldr r1, =GR_SHOWN
     ldr r1, [r1]
     cmp r1, #0
-    it ne
-    movne r6, #0
+    beq bl_gr_ready
+.if GR_LAYOUT
+    ldr r1, =GR_LAYOUT
+    ldr r1, [r1]
+    ubfx r1, r1, #8, #8
+    cmp r1, #0
+    bne bl_gr_ready
+.endif
+    movs r6, #0
+bl_gr_ready:
 .endif
     cmp r6, #0
     bne bl_animate

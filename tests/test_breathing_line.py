@@ -136,10 +136,12 @@ def test_a_build_with_the_gr_meter_hands_the_line_its_shown_word(monkeypatch):
         return seen[path][0]
     monkeypatch.setattr(pm.Patch, 'module', module)
     menu_entry0(stock_e0(), None, {'HX_BREATHING_LINE': '1', 'HX_GR': '1'})
-    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == f'.equ GR_SHOWN, {seen[gr.MODULE][0]["data"] + gr.SHOWN:#x}\n'
+    data = seen[gr.MODULE][0]['data']
+    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == (
+        f'.equ GR_SHOWN, {data + gr.SHOWN:#x}\n.equ GR_LAYOUT, {data + gr.LAYOUT:#x}\n')
     seen.clear()
     menu_entry0(stock_e0(), None, {'HX_BREATHING_LINE': '1'})
-    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == '.equ GR_SHOWN, 0x0\n'
+    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == '.equ GR_SHOWN, 0x0\n.equ GR_LAYOUT, 0x0\n'
 
 
 @pytest.mark.firmware
@@ -158,7 +160,8 @@ def test_xl_build_with_gr_hands_the_line_its_middle_divider_word(monkeypatch):
     pm.menu_entries(lambda n: pa.get_entry_swapped(archive, n), features.load(),
                     {'HX_BREATHING_LINE': '1', 'HX_GR': '1'}, setting_ids.by_name(), layout=pm.XL_MENU)
     gr_module = seen[gr.MODULE][0]
-    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == f'.equ GR_SHOWN, {gr_module["gr_line_middle"]:#x}\n'
+    assert seen['src/m4/breathing_line.s'][1]['gr.inc'] == (
+        f'.equ GR_SHOWN, {gr_module["gr_line_middle"]:#x}\n.equ GR_LAYOUT, 0x0\n')
 
 
 # --- the handlers, run in unicorn: a model of each first ---
@@ -331,18 +334,20 @@ class Line:
 def line(m4emu):
     if 'line' not in _code:
         _code['line'] = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
-                                       inc={'gr.inc': '.equ GR_SHOWN, 0\n', 'breathing.inc': bl.line_inc()})
+                                       inc={'gr.inc': '.equ GR_SHOWN, 0\n.equ GR_LAYOUT, 0\n', 'breathing.inc': bl.line_inc()})
     return Line(m4emu, *_code['line'])
 
 
 GR_SHOWN = 0x28e7f000               # the GR meter's shown word, in a build with both
+GR_LAYOUT = GR_SHOWN + gr.LAYOUT - gr.SHOWN
 
 
 @pytest.fixture
 def line_gr(m4emu):
     if 'line_gr' not in _code:
         _code['line_gr'] = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
-                                          inc={'gr.inc': f'.equ GR_SHOWN, {GR_SHOWN:#x}\n', 'breathing.inc': bl.line_inc()})
+                                      inc={'gr.inc': f'.equ GR_SHOWN, {GR_SHOWN:#x}\n.equ GR_LAYOUT, {GR_LAYOUT:#x}\n',
+                                          'breathing.inc': bl.line_inc()})
     return Line(m4emu, *_code['line_gr'])
 
 
@@ -350,7 +355,8 @@ def line_gr(m4emu):
 def line_xl(m4emu):
     if 'line_xl' not in _code:
         _code['line_xl'] = m4emu.assemble('src/m4/breathing_line.s', features.load(), setting_ids.by_name(),
-                                          inc={'gr.inc': '.equ GR_SHOWN, 0\n', 'breathing.inc': bl.line_inc(bl.XL)},
+                                      inc={'gr.inc': '.equ GR_SHOWN, 0\n.equ GR_LAYOUT, 0\n',
+                                          'breathing.inc': bl.line_inc(bl.XL)},
                                           layout=pm.XL_MENU)
     return Line(m4emu, *_code['line_xl'], profile=bl.XL)
 
@@ -572,11 +578,11 @@ def test_off_draws_nothing_and_hands_the_line_back_to_the_stock_segments(line):
     assert not any(line.dirty(k) for k in range(4))
 
 
-def test_line_holds_still_while_a_gr_meter_shows(line_gr):
-    """User decision: the line yields to a compressor's meter, as at Type Off, and runs again once the meter is off."""
-    line_gr.m.u32(GR_SHOWN, 0)
-    assert len(line_gr.paint(motion=3)) == 80 and line_gr.data(0) == 1
+def test_line_yields_only_to_a_middle_gr_meter(line_gr):
     line_gr.m.u32(GR_SHOWN, 1)
+    line_gr.m.u32(GR_LAYOUT, 4 << 8)  # Right: the meter does not overlap the divider
+    assert len(line_gr.paint(motion=3)) == 80 and line_gr.data(0) == 1
+    line_gr.m.u32(GR_LAYOUT, 0)       # Middle: the meter replaces the divider
     assert line_gr.paint(motion=3) == []
     assert all(line_gr.dirty(k) for k in range(4)) and line_gr.data(0) == 2, 'the stock segments back, for the meter'
     assert line_gr.paint(motion=3) == [] and line_gr.data(0) == 0

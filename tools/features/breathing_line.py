@@ -44,8 +44,14 @@ def line_inc(profile=STOMP):
 def apply(p):
     profile = XL if getattr(p, 'layout', pm.STOMP_MENU).base == pm.XL_MENU.base else STOMP
     meter = p.modules.get(gr.MODULE)
-    shown = (meter['data'] + gr.SHOWN if profile is STOMP else meter['gr_line_middle']) if meter else 0
-    m = p.module('src/m4/breathing_line.s', inc={'gr.inc': f'.equ GR_SHOWN, {shown:#x}\n',
+    if meter and profile is STOMP:
+        shown, layout = meter['data'] + gr.SHOWN, meter['data'] + gr.LAYOUT
+    elif meter:
+        shown, layout = meter['gr_line_middle'], 0
+    else:
+        shown, layout = 0, 0
+    gr_inc = f'.equ GR_SHOWN, {shown:#x}\n.equ GR_LAYOUT, {layout:#x}\n'
+    m = p.module('src/m4/breathing_line.s', inc={'gr.inc': gr_inc,
                                                   'breathing.inc': line_inc(profile)})
     if profile is XL:
         p.chain_ptr(profile.play_paint_lit, profile.play_paint, after=m['bl_paint_play'])
