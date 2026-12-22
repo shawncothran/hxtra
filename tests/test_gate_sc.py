@@ -434,7 +434,8 @@ def test_dsp_sits_at_the_bottom_of_the_room():
     usb_dm, _ = block3.place('HX_USB_MONITOR', env)
     assert pg.nw(pm + n_pm) <= usb_dm and dm >= block3.room(2)[0]
     after = block3.FEATURES[block3.FEATURES.index(('HX_GATE_SC', 'patch_sidechain')) + 1:]
-    assert [f for f, _ in after] == ['HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DI_BLEND'], 'only the added blocks below it'
+    assert [f for f, _ in after] == ['HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_HOLD_SUSTAIN', 'HX_DIST_XOVER',
+                                    'HX_IO_METER', 'HX_DI_BLEND'], 'only the added blocks below it'
 
 
 # ---- the firmware tools/patch_sidechain.py builds
@@ -617,8 +618,8 @@ def test_after_the_fx_gate_and_before_the_gr_knobs():
 
 
 SC_BUILT_MD5 = {
-    'HX_GATE_SC': 'a199c82d43a3023ed5880cedd35cd5b8',
-    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '119fe7085fb0372490365570639d09ab',  # every DSP step
+    'HX_GATE_SC': 'dd51d55454cd0f3bd773d5fdfc683c05',
+    'HX_GATE_SC HX_FX_GATE HX_GR HX_CLICK HX_USB_MONITOR HX_REAL_NAMES': '2da585ecaad41169f371528f42710186',
 }
 
 
@@ -639,10 +640,15 @@ def test_sidechain_build(tmp_path, flags):
     assert len(pa.get_entry_swapped(pa.load_l6ia_from_any(str(out))[0], 3)) <= DEFAULT_E3
 
 
+DSP_ORDER = ('patch_phones', 'patch_gate', 'patch_usbmon', 'patch_sidechain', 'patch_dist', 'patch_autogain',
+             'patch_diblend', 'patch_iometer', 'patch_comp', 'e4_compact')
+
+
 def test_build_runs_it_after_the_fx_gate_and_before_the_gr_knobs(tmp_path, monkeypatch):
-    monkeypatch.delenv('HX_GATE_SC', raising=False)
-    ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', {'HX_FX_GATE': '1', 'HX_GATE_SC': '1', 'HX_GR': '1'})
-    assert ran.index('tools/patch_gate.py') < ran.index('tools/patch_sidechain.py') < ran.index('tools/patch_comp.py')
+    flags = ('HX_PHONES_BLOCK', 'HX_FX_GATE', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_DIST_XOVER', 'HX_DI_BLEND', 'HX_IO_METER', 'HX_GR')
+    ran = build_steps(tmp_path, monkeypatch, 'HX_Stomp', dict.fromkeys(flags, '1') | {'HX_NAM_SLOTS': '0'})
+    steps = [ran.index(f'tools/{name}.py') for name in DSP_ORDER]
+    assert steps == sorted(steps)
 
 
 def test_build_without_the_flag_has_no_sidechain(tmp_path, monkeypatch):
@@ -652,8 +658,8 @@ def test_build_without_the_flag_has_no_sidechain(tmp_path, monkeypatch):
 
 def test_web_worker_runs_it_after_the_fx_gate_and_before_the_gr_knobs():
     js = (ROOT / 'web/firmware-worker.js').read_text()
-    at = lambda s: js.index(s, js.index('step(5,'))
-    assert at('"tools/patch_gate.py", "build/') < at('"tools/patch_sidechain.py", "build/') < at('"tools/patch_comp.py", "build/')
+    steps = [js.index(f'"tools/{name}.py", "build/', js.index('step(5,')) for name in DSP_ORDER]
+    assert steps == sorted(steps)
     assert 'flags.indexOf("HX_GATE_SC")' in js
     for f in ('tools/patch_sidechain.py', 'tools/features/gate_sidechain.py', 'src/sharc/gate_sidechain.asm'):
         assert f'"{f}"' in js

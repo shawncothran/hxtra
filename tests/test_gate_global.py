@@ -241,11 +241,11 @@ def test_real_di_sender_and_global_sender_share_transport(m4emu, monkeypatch):
     di.m.load(USB, code)
     assert di.set(OUT_A, 3, -12) == 0
     di.m.call(USB + sym['gate_send'], DI_CTX, APPS)
-    assert di.sent == [(1, 128800), (3, 25994), (3, -6)]
+    assert di.sent == [(3, 128800), (3, 25994), (3, -6)]
     assert di.set(OUT_A, 1, -3) == 0
     value[0] = 0
     di.m.call(USB + sym['gate_changed'], 0, GLOBAL)
-    assert di.sent[-3:] == [(1, 128500), (3, 24994), (3, -6)]
+    assert di.sent[-3:] == [(3, 128500), (3, 24994), (3, -6)]
 
 
 @pytest.mark.parametrize('profile, layout', [(um.STOMP, pm.STOMP_MENU), (um.XL, pm.XL_MENU)])

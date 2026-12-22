@@ -66,7 +66,8 @@ def test_room_ends_at_an_even_instruction():
 def test_costs_are_whole_instruction_pairs():
     assert {f: block3.cost(f) for f in EVERY} == {'HX_CLICK': 213, 'HX_FX_GATE': 291, 'HX_GR': 732, 'HX_USB_MONITOR': 375,
                                                         'HX_GATE_SC': 456, 'HX_MIDI_BLOCK': 45, 'HX_PHONES_BLOCK': 570,
-                                                        'HX_HOLD_SUSTAIN': 6441, 'HX_DI_BLEND': 306}
+                                                        'HX_HOLD_SUSTAIN': 6441, 'HX_DIST_XOVER': 147, 'HX_DI_BLEND': 306,
+                                                        'HX_IO_METER': 363}
     for f in EVERY:
         n_dm, n_pm = block3.size(f)
         assert block3.cost(f) % 3 == 0 and block3.cost(f) >= n_dm + n_pm * 3 // 2
@@ -99,7 +100,7 @@ def test_every_selection_that_fits_places_clear_of_each_other_and_inside_the_roo
 
 def test_features_pack_down_from_the_top_in_order():
     env = env_of(EVERY, 0)
-    click, gate, gr, usb, sc, midi, phones, hold, di = (ranges(f, env) for f in EVERY)
+    click, gate, gr, usb, sc, midi, phones, hold, dist, io, di = (ranges(f, env) for f in EVERY)
     assert click[1][1] == block3.room(0)[1]
     assert sc[0][1] <= sc[1][0] <= sc[1][1] <= usb[0][0]
     assert usb[0][1] <= usb[1][0] <= usb[1][1] <= gr[0][0]
@@ -107,7 +108,9 @@ def test_features_pack_down_from_the_top_in_order():
     assert midi[1][1] <= sc[1][0]                       # code only: the pass-through keeps nothing
     assert phones[0][1] <= sc[0][0] and phones[1][1] <= midi[1][0]
     assert hold[0][1] <= hold[1][0] <= hold[1][1] <= phones[0][0]
-    assert di[0][1] <= di[1][0] <= di[1][1] <= hold[0][0]
+    assert dist[0][1] <= dist[1][0] <= dist[1][1] <= hold[0][0]
+    assert io[0][1] <= io[1][0] <= io[1][1] <= dist[0][0]
+    assert di[0][1] <= di[1][0] <= di[1][1] <= io[0][0]
 
 
 def test_a_feature_keeps_its_place_whatever_comes_after_it():
@@ -121,9 +124,16 @@ def test_slots_unset_is_the_most_that_fit():
     assert block3.slots({}) == 3
     assert block3.slots(env_of(['HX_CLICK', 'HX_FX_GATE'])) == 3
     assert block3.slots(env_of(['HX_GR'])) == 2
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND')])) == 1
-    assert block3.slots(env_of([f for f in EVERY if f not in ('HX_HOLD_SUSTAIN', 'HX_DI_BLEND', 'HX_FX_GATE')])) == 2
-    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 1     # DI Blend's 306 words more than 2 slots leave
+    no_io = [f for f in EVERY if f != 'HX_IO_METER']
+    large = [f for f in no_io if f not in ('HX_HOLD_SUSTAIN', 'HX_DIST_XOVER', 'HX_DI_BLEND')]
+    assert block3.slots(env_of([f for f in large if f != 'HX_FX_GATE'])) == 2
+    assert block3.slots(env_of(large)) == 1
+    assert block3.slots(env_of(large + ['HX_DIST_XOVER'])) == 1
+    assert block3.slots(env_of(large + ['HX_DI_BLEND'])) == 1
+    assert block3.slots(env_of(large + ['HX_DIST_XOVER', 'HX_DI_BLEND'])) == 0
+    assert block3.slots(env_of(['HX_IO_METER'])) == 3
+    assert block3.slots(env_of(large + ['HX_IO_METER'])) == 0
+    assert block3.slots(env_of([f for f in EVERY if f != 'HX_HOLD_SUSTAIN'])) == 0
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN'])) == 1
     assert block3.slots(env_of(['HX_HOLD_SUSTAIN', 'HX_GR'])) == 0
     assert block3.cost('HX_HOLD_SUSTAIN') + block3.cost('HX_GR') <= block3.words(1)    # Block 3 has room beside 1 slot,
@@ -175,8 +185,9 @@ def test_fits_counts_what_beside_saves(monkeypatch):
 
 
 def test_features_are_the_web_pages_dsp_features():
-    # each a box of its own, or built with one (WEB_WITH: the Phones block with the MIDI block's)
-    assert sorted(EVERY) == sorted(m4cache.with_riders(m4cache.web_dsp()))
+    # each a box of its own, built with one (WEB_WITH: the Phones block with the MIDI block's), or in every build (the I/O meters)
+    assert sorted(EVERY) == sorted(m4cache.with_riders(m4cache.web_dsp()) + m4cache.web_always())
+    assert m4cache.web_always() == ['HX_IO_METER']
 
 
 def test_build_py_kernel_takes_the_slot_count():
@@ -187,11 +198,11 @@ def test_build_py_kernel_takes_the_slot_count():
 # ---- whole builds with each slot count, pinned as tests/test_firmware.py pins the default one
 
 SLOTS_BUILT_MD5 = {
-    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': '0d77fe9314a967b7631bf6361f2eae2b',
-    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': 'a0a306893fdde525e8c63a59ec7cd092',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
-    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '946f6eac39756805b04ecb236de61196',               # no add-model before patch_comp: its strings grow at the tail
-    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': '87708e9964c1b236242c6b99f878580e',
-    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': 'bc1c4bce2853956966648581c85ff116',      # patch_sidechain.py's strings, after patch_gate.py's
+    'HX_NAM_SLOTS=1 HX_GR HX_CLICK HX_FX_GATE': 'c0ad6cdb940a055c82780a73c02bbb39',
+    'HX_NAM_SLOTS=0 HX_GR HX_CLICK HX_FX_GATE HX_REAL_NAMES': '22d8427a94edc1756df2892668fda2ba',     # no NAM A2 Lite: no kernel, patch_menu.py on the stock image
+    'HX_NAM_SLOTS=0 HX_GR HX_FX_GATE': '26e444415cb6b0f12077617b567ae1d4',               # no add-model before patch_comp: its strings grow at the tail
+    'HX_NAM_SLOTS=0 HX_GR HX_GATE_SC': 'd7aae13b5f7a4273d11149044d5606f6',
+    'HX_NAM_SLOTS=0 HX_FX_GATE HX_GATE_SC': '3b2119b46cf285a1fdbd6b82b074314d',      # patch_sidechain.py's strings, after patch_gate.py's
 }
 
 
@@ -236,9 +247,8 @@ def test_slots_build(tmp_path, flags):
 
 # ---- Entry 2: the bytes the DSP features add to the boot stream, against its 512 KiB partition
 
-ENTRY2_LEFT = 8             # the worst case's room: a change that takes some of it changes this on purpose
-WORST = (1, ['HX_CLICK', 'HX_FX_GATE', 'HX_GR', 'HX_USB_MONITOR', 'HX_GATE_SC',
-             'HX_MIDI_BLOCK', 'HX_PHONES_BLOCK', 'HX_DI_BLEND'])
+ENTRY2_LEFT = 0
+WORST = (1, ['HX_GR', 'HX_USB_MONITOR', 'HX_GATE_SC', 'HX_PHONES_BLOCK', 'HX_DIST_XOVER', 'HX_IO_METER', 'HX_DI_BLEND'])
 
 
 def test_entry2_has_every_features_bytes():
@@ -282,10 +292,10 @@ def test_resource_limits_states_entry2s_room():
     assert f'{nam:,} B' in row, f'the Entry 2 row of docs/resource-limits.md should give 3 NAM slots alone {nam:,} B'
 
 
-# Each feature alone, a large selection beside 2 slots, every feature but Hold Sustain beside 1, and the worst case.
 ENTRY2_BUILDS = ([f'HX_NAM_SLOTS=0 {f}' for f in EVERY]
-                 + [f'HX_NAM_SLOTS=2 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_DI_BLEND", "HX_FX_GATE"))}']
-                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f != "HX_HOLD_SUSTAIN")}']
+                 + ['HX_NAM_SLOTS=2 HX_CLICK HX_FX_GATE HX_GR HX_USB_MONITOR HX_GATE_SC HX_IO_METER']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_IO_METER", "HX_DIST_XOVER"))}']
+                 + [f'HX_NAM_SLOTS=1 {" ".join(f for f in EVERY if f not in ("HX_HOLD_SUSTAIN", "HX_PHONES_BLOCK", "HX_CLICK"))}']
                  + [f'HX_NAM_SLOTS={WORST[0]} {" ".join(WORST[1])}'])
 
 

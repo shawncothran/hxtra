@@ -63,7 +63,7 @@ To add features, set their switches (the [features page](https://wisemandenny.gi
 | [Lit Snapshot Switches](https://wisemandenny.github.io/hxtra/web/features.html#cycling-snapshots) | `HX_CC_SNAP_LIT=1` |
 | [Compressor Gain Reduction Meter](https://wisemandenny.github.io/hxtra/web/features.html#gr-meter) | `HX_GR=1` |
 | [Hold Sustain](https://wisemandenny.github.io/hxtra/web/features.html#hold-sustain) | `HX_HOLD_SUSTAIN=1` |
-| [NAM A2 Lite](https://wisemandenny.github.io/hxtra/web/features.html#nam-a2-lite) | `HX_NAM_SLOTS=3`, `2`, `1`, `0` (off); unset, the most that fit |
+| [NAM A2 Lite](https://wisemandenny.github.io/hxtra/web/features.html#nam-a2-lite) | `HX_NAM_SLOTS=3`, `2`, `1`, `0` (off); unset, the most that fit; the setup page offers 2 at most |
 | [Boot screen](#boot-screen) | `--splash`, `--splash-text` |
 
 Input Sidechain adds a knob to Noise Gate, Hard Gate and Horizon Gate. Set both `HX_GATE_SC=1` and `HX_FX_GATE=1` to add it to FX Loop and Return gates as well. The global **Input Sidechn** setting chooses between each block's saved knob and a force-input override; the override does not modify presets.
